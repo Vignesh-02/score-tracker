@@ -1,0 +1,47 @@
+{
+  "data": [
+    {
+      "id": 223962,
+      "tournament": "ITF W75 Florianopolis Women",
+      "tour": "itf",
+      "tier": "itf_w75",
+      "surface": "clay",
+      "round": "Qualifications",
+      "status": "live",
+      "draw": "singles",
+      "gender": "women",
+      "is_qualifying": true,
+      "scheduled_time": "2026-11-22T13:00:00Z",
+      "live_at": "2026-11-23T12:14:26.291184Z",
+      "players": {
+        "p1": {
+          "name": "Jennifer Rosa Dourado Zimermman"
+        },
+        "p2": {
+          "name": "B. Nahmias Melo Rodrigues"
+        }
+      },
+      "score": {
+        "sets": [
+          0,
+          0
+        ],
+        "games": [
+          [
+            1
+          ],
+          [
+            5
+          ]
+        ],
+        "points": [
+          "30",
+          "15"
+        ],
+        "server": 1
+      },
+      "winner": null,
+      "outcome": null
+    }
+  ]
+}

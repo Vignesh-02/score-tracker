@@ -11,9 +11,11 @@ import { startStatusSync } from './jobs/status-sync.js';
 import { getFootballSyncStatus, startFootballSync } from './jobs/football-sync.js';
 import { getCricketSyncStatus, startCricketSync } from './jobs/cricket-sync.js';
 import { getBasketballSyncStatus, startBasketballSync } from './jobs/basketball-sync.js';
+import { getTennisSyncStatus, startTennisSync } from './jobs/tennis-sync.js';
 import { SOURCE as FOOTBALL_SOURCE } from './providers/football-data.js';
 import { SOURCE as CRICKET_SOURCE } from './providers/cricketdata.js';
 import { SOURCE as BASKETBALL_SOURCE } from './providers/balldontlie.js';
+import { SOURCE as TENNIS_SOURCE } from './providers/livetennisapi.js';
 import { startFootballStatsSync } from './jobs/football-stats-sync.js';
 import { competitionRouter } from './routes/competitions.js';
 import { headToHeadRouter } from './routes/head2head.js';
@@ -90,7 +92,7 @@ app.locals.broadcastStatusChange = broadcastStatusChange;
 
 const providerCallbacks = {
     onCreated: broadcastMatchCreated,
-    // Kick-off, goals, wickets, quarters and full time become lines in the match page's
+    // Kick-off, goals, wickets, quarters, sets and full time become lines in the match page's
     // live updates feed. A failure here mustn't stop the sync saving scores.
     onChange: (match, previous) => recordMatchEvents(previous, match, broadcastCommentary)
         .catch((e) => console.error('Failed to record match events:', e.message)),
@@ -105,6 +107,7 @@ let stopStatusSync = () => {};
 let stopFootballSync = () => {};
 let stopCricketSync = () => {};
 let stopBasketballSync = () => {};
+let stopTennisSync = () => {};
 let stopFootballStatsSync = () => {};
 
 // Each provider's matches and whether its sync is running
@@ -112,6 +115,7 @@ const PROVIDER_SYNCS = [
     [FOOTBALL_SOURCE, getFootballSyncStatus],
     [CRICKET_SOURCE, getCricketSyncStatus],
     [BASKETBALL_SOURCE, getBasketballSyncStatus],
+    [TENNIS_SOURCE, getTennisSyncStatus],
 ];
 const unsyncedSources = () => PROVIDER_SYNCS.filter(([, status]) => !status().enabled).map(([source]) => source);
 
@@ -127,6 +131,10 @@ function startJobs() {
     // Every 30s while an NBA game is on, every 10 min otherwise, import NBA
     // games from BALLDONTLIE
     stopBasketballSync = startBasketballSync(providerCallbacks);
+
+    // The main tennis matches from Live Tennis API, every 10-60 min while one
+    // is on, rationed to the free plan's 100 requests a day
+    stopTennisSync = startTennisSync(providerCallbacks);
 
     // League tables and top scorers from football-data.org, each refreshed
     // every 30 min, one request every 20s
@@ -160,6 +168,7 @@ async function shutdown(reason, exitCode = 0) {
         stopFootballSync();
         stopCricketSync();
         stopBasketballSync();
+        stopTennisSync();
         stopFootballStatsSync();
         await closeWebSockets();
         // Stops accepting connections and waits for in-flight requests

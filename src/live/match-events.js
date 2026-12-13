@@ -15,6 +15,52 @@ const teamFor = (m, side) => (side === 'home' ? m.homeTeam : m.awayTeam);
 const inningsLine = (i) => `${i.runs}/${i.wickets} (${i.overs} ov)`;
 const isCricket = (m) => Array.isArray(m.details?.innings) || m.sport?.toLowerCase() === 'cricket';
 const isBasketball = (m) => m.sport?.toLowerCase() === 'basketball';
+const isTennis = (m) => m.sport?.toLowerCase() === 'tennis';
+
+// ---------- tennis ----------
+
+// "6–4 3–6 7–6", from the winner's or home side's point of view
+export function setsLine(m, side = 'home') {
+    return (m.details?.sets ?? [])
+        .filter((s) => s.home || s.away)
+        .map((s) => (side === 'home' ? `${s.home}–${s.away}` : `${s.away}–${s.home}`))
+        .join(' ');
+}
+
+// A line for each set won, and the result. No line per game or point.
+function tennisEvents(previous, next) {
+    const events = [];
+    const setsBefore = previous.homeScore + previous.awayScore;
+    const setsNow = next.homeScore + next.awayScore;
+
+    if (next.status !== FINISHED) {
+        for (let i = setsBefore; i < setsNow; i++) {
+            const set = next.details?.sets?.[i];
+            if (!set) continue;
+            const side = set.home > set.away ? 'home' : 'away';
+            const games = side === 'home' ? `${set.home}–${set.away}` : `${set.away}–${set.home}`;
+            const [lead, trail] = [Math.max(next.homeScore, next.awayScore), Math.min(next.homeScore, next.awayScore)];
+            const leader = next.homeScore === next.awayScore ? null : teamFor(next, next.homeScore > next.awayScore ? 'home' : 'away');
+            const standing = leader ? `${leader} leads ${lead}–${trail}` : `${trail}–${lead} in sets`;
+            events.push({ eventType: 'set', team: teamFor(next, side), period: `S${i + 1}`, message: `Set ${i + 1} to ${teamFor(next, side)} ${games} · ${standing}` });
+        }
+    }
+
+    if (previous.status !== FINISHED && next.status === FINISHED) {
+        const outcome = next.details?.outcome;
+        const winnerSide = next.details?.winner ?? (next.homeScore === next.awayScore ? null : next.homeScore > next.awayScore ? 'home' : 'away');
+        if (outcome === 'cancelled' || !winnerSide) {
+            events.push({ eventType: 'full_time', team: null, message: outcome === 'cancelled' ? 'Match cancelled' : 'Match over' });
+        } else {
+            const winner = teamFor(next, winnerSide);
+            const how = outcome === 'retired' ? ' (retired)' : outcome === 'walkover' ? ' (walkover)' : '';
+            const score = setsLine(next, winnerSide);
+            events.push({ eventType: 'full_time', team: winner, message: `${winner} wins${score ? ` ${score}` : ''}${how}` });
+        }
+    }
+
+    return events;
+}
 
 // ---------- basketball ----------
 
@@ -113,11 +159,14 @@ function cricketScoreEvents(previous, next) {
 export function describeChange(previous, next, now = Date.now()) {
     const cricket = isCricket(next);
     const basketball = isBasketball(next);
+    const tennis = isTennis(next);
     const events = [];
 
     if (previous.status !== LIVE && next.status === LIVE) {
-        events.push({ eventType: 'start', team: null, message: cricket ? 'Match started' : basketball ? 'Tip-off' : 'Kick-off' });
+        events.push({ eventType: 'start', team: null, message: cricket || tennis ? 'Match started' : basketball ? 'Tip-off' : 'Kick-off' });
     }
+
+    if (tennis) return [...events, ...tennisEvents(previous, next)];
 
     if (basketball) {
         if (next.status !== FINISHED) events.push(...basketballPeriodEvents(previous, next));

@@ -12,6 +12,7 @@ import {
 import { STATUS } from '../lib/matches.js'
 import { isCricket } from '../lib/cricket.js'
 import { isBasketball, periodLabel } from '../lib/basketball.js'
+import { isTennis, setsText, tierLabel } from '../lib/tennis.js'
 import { goBack, onAppLinkClick } from '../lib/route.js'
 import { useMatchSubscriptions } from '../live/hooks.js'
 
@@ -55,6 +56,7 @@ const EVENT_STYLE = {
   full_time: { label: 'FT', className: 'border border-cyan/50 text-cyan' },
   period_end: { label: 'Quarter', className: 'border border-cyan/50 text-cyan' },
   overtime: { label: 'OT', className: 'border border-warn/60 text-warn' },
+  set: { label: 'Set', className: 'bg-amber text-on-amber' },
   result: { label: 'Result', className: 'border border-cyan/50 text-cyan' },
   score_correction: { label: 'VAR', className: 'border border-warn/60 text-warn' },
   dismissal: { label: 'Out', className: 'bg-live text-ink' },
@@ -81,6 +83,8 @@ function UpdatesFeed({ match }) {
             ? 'No updates were recorded for this match.'
             : isBasketball(match)
               ? 'Tip-off, the end of each quarter and the final score appear here as they happen.'
+              : isTennis(match)
+                ? 'Each set and the result appear here as they happen.'
               : 'Goals, wickets and results appear here as they happen.'}
         </Empty>
       ) : (
@@ -135,11 +139,21 @@ function MatchInfo({ match, scorecard }) {
     <Panel title="Match info">
       <dl>
         <InfoRow label="Competition">{match.competition ?? match.sport}</InfoRow>
-        <InfoRow label={cricket ? 'Starts' : isBasketball(match) ? 'Tip-off' : 'Kick-off'}>
+        <InfoRow label={cricket || isTennis(match) ? 'Starts' : isBasketball(match) ? 'Tip-off' : 'Kick-off'}>
           {match.startTime ? fullDateTime.format(new Date(match.startTime)) : 'To be confirmed'}
         </InfoRow>
         {scorecard?.venue && <InfoRow label="Venue">{scorecard.venue}</InfoRow>}
         <InfoRow label="Status">{STATUS_TEXT[match.status] ?? match.status}</InfoRow>
+        {isTennis(match) && (
+          <>
+            {match.details?.round && <InfoRow label="Round">{match.details.round}</InfoRow>}
+            {tierLabel(match.details?.tier) && <InfoRow label="Level">{tierLabel(match.details.tier)}</InfoRow>}
+            {match.details?.surface && <InfoRow label="Surface"><span className="capitalize">{match.details.surface}</span></InfoRow>}
+            {setsText(match.details) && (
+              <InfoRow label="Sets"><span className="font-mono">{setsText(match.details)}</span></InfoRow>
+            )}
+          </>
+        )}
         {scorecard?.toss && (
           <InfoRow label="Toss">
             {scorecard.toss.team}{scorecard.toss.choice ? `, chose to ${scorecard.toss.choice}` : ''}
@@ -426,6 +440,8 @@ export function MatchPage({ id }) {
                   ? 'Line-ups, goalscorers and match stats'
                   : isBasketball(match)
                     ? 'Box score, play-by-play and player stats'
+                    : isTennis(match)
+                      ? 'Point-by-point and match stats'
                     : 'Ball-by-ball commentary and player stats'}
               </span>
             </span>
