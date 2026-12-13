@@ -1,0 +1,59 @@
+{
+ "round": {
+  "id": "xLgOJ6cb",
+  "name": "Game 1",
+  "slug": "game-1",
+  "finishedAt": 1795542064354,
+  "finished": true,
+  "startsAt": 1795528800000,
+  "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-1/xLgOJ6cb"
+ },
+ "tour": {
+  "id": "qfkdt8mn",
+  "name": "FIDE World Chess Championship 2026",
+  "slug": "fide-world-chess-championship-2026",
+  "info": {
+   "format": "Match",
+   "tc": "120 min / 40 moves + 30 min / rest + 30 sec / move starting 41",
+   "fideTC": "standard",
+   "location": "Geneva, Switzerland",
+   "timeZone": "Europe/Zurich",
+   "players": "Gukesh Dommaraju vs Javokhir Sindarov",
+   "website": "https://worldchampionship.fide.com/",
+   "regulations": "https://worldchampionship.fide.com/regulations"
+  },
+  "tier": 5,
+  "dates": [
+   1795528800000,
+   1796997600000
+  ],
+  "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/qfkdt8mn"
+ },
+ "games": [
+  {
+   "id": "j7pdr7s2",
+   "name": "Sindarov, Javokhir - Gukesh D",
+   "fen": "r2r2k1/1pp2p2/2n4B/2p4R/2P3P1/1PbN3P/8/3R2K1 w - - 13 39",
+   "players": [
+    {
+     "name": "Sindarov, Javokhir",
+     "title": "GM",
+     "rating": 2782,
+     "fideId": 14205483,
+     "fed": "UZB",
+     "clock": 95100
+    },
+    {
+     "name": "Gukesh D",
+     "title": "GM",
+     "rating": 2710,
+     "fideId": 46616543,
+     "fed": "IND",
+     "clock": 39200
+    }
+   ],
+   "lastMove": "h7g8",
+   "status": "½-½"
+  }
+ ]
+}

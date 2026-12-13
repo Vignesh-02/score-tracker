@@ -1,0 +1,125 @@
+{
+ "tour": {
+  "id": "qfkdt8mn",
+  "name": "FIDE World Chess Championship 2026",
+  "slug": "fide-world-chess-championship-2026",
+  "info": {
+   "format": "Match",
+   "tc": "120 min / 40 moves + 30 min / rest + 30 sec / move starting 41",
+   "fideTC": "standard",
+   "location": "Geneva, Switzerland",
+   "timeZone": "Europe/Zurich",
+   "players": "Gukesh Dommaraju vs Javokhir Sindarov",
+   "website": "https://worldchampionship.fide.com/",
+   "regulations": "https://worldchampionship.fide.com/regulations"
+  },
+  "tier": 5,
+  "dates": [
+   1795528800000,
+   1796997600000
+  ],
+  "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/qfkdt8mn"
+ },
+ "rounds": [
+  {
+   "id": "xLgOJ6cb",
+   "name": "Game 1",
+   "slug": "game-1",
+   "finishedAt": 1795542064354,
+   "finished": true,
+   "startsAt": 1795528800000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-1/xLgOJ6cb"
+  },
+  {
+   "id": "L3j03TZq",
+   "name": "Game 2",
+   "slug": "game-2",
+   "startsAt": 1795615200000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-2/L3j03TZq"
+  },
+  {
+   "id": "fnmEB1kH",
+   "name": "Game 3",
+   "slug": "game-3",
+   "startsAt": 1795701600000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-3/fnmEB1kH"
+  },
+  {
+   "id": "wIwJtPqz",
+   "name": "Game 4",
+   "slug": "game-4",
+   "startsAt": 1795874400000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-4/wIwJtPqz"
+  },
+  {
+   "id": "ueVpeXxW",
+   "name": "Game 5",
+   "slug": "game-5",
+   "startsAt": 1795960800000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-5/ueVpeXxW"
+  },
+  {
+   "id": "b0ACq4LF",
+   "name": "Game 6",
+   "slug": "game-6",
+   "startsAt": 1796047200000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-6/b0ACq4LF"
+  },
+  {
+   "id": "OZYNuhhF",
+   "name": "Game 7",
+   "slug": "game-7",
+   "startsAt": 1796220000000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-7/OZYNuhhF"
+  },
+  {
+   "id": "K9grUNXr",
+   "name": "Game 8",
+   "slug": "game-8",
+   "startsAt": 1796306400000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-8/K9grUNXr"
+  },
+  {
+   "id": "gBI5kKDi",
+   "name": "Game 9",
+   "slug": "game-9",
+   "startsAt": 1796392800000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-9/gBI5kKDi"
+  },
+  {
+   "id": "NhfhTSep",
+   "name": "Game 10",
+   "slug": "game-10",
+   "startsAt": 1796565600000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-10/NhfhTSep"
+  },
+  {
+   "id": "bAU22Apj",
+   "name": "Game 11",
+   "slug": "game-11",
+   "startsAt": 1796652000000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-11/bAU22Apj"
+  },
+  {
+   "id": "vRbnvNEi",
+   "name": "Game 12",
+   "slug": "game-12",
+   "startsAt": 1796738400000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-12/vRbnvNEi"
+  },
+  {
+   "id": "S4C6oJ1k",
+   "name": "Game 13",
+   "slug": "game-13",
+   "startsAt": 1796911200000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-13/S4C6oJ1k"
+  },
+  {
+   "id": "MDkKXuQD",
+   "name": "Game 14",
+   "slug": "game-14",
+   "startsAt": 1796997600000,
+   "url": "https://lichess.org/broadcast/fide-world-chess-championship-2026/game-14/MDkKXuQD"
+  }
+ ]
+}

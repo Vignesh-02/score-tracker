@@ -13,6 +13,7 @@ import { STATUS } from '../lib/matches.js'
 import { isCricket } from '../lib/cricket.js'
 import { isBasketball, periodLabel } from '../lib/basketball.js'
 import { isTennis, setsText, tierLabel } from '../lib/tennis.js'
+import { isChess, playerLine, resultText, speedLabel } from '../lib/chess.js'
 import { goBack, onAppLinkClick } from '../lib/route.js'
 import { useMatchSubscriptions } from '../live/hooks.js'
 
@@ -81,6 +82,8 @@ function UpdatesFeed({ match }) {
         <Empty>
           {match.status === STATUS.FINISHED
             ? 'No updates were recorded for this match.'
+            : isChess(match)
+              ? 'The start of the game and its result appear here.'
             : isBasketball(match)
               ? 'Tip-off, the end of each quarter and the final score appear here as they happen.'
               : isTennis(match)
@@ -139,11 +142,32 @@ function MatchInfo({ match, scorecard }) {
     <Panel title="Match info">
       <dl>
         <InfoRow label="Competition">{match.competition ?? match.sport}</InfoRow>
-        <InfoRow label={cricket || isTennis(match) ? 'Starts' : isBasketball(match) ? 'Tip-off' : 'Kick-off'}>
+        <InfoRow label={cricket || isTennis(match) || isChess(match) ? 'Starts' : isBasketball(match) ? 'Tip-off' : 'Kick-off'}>
           {match.startTime ? fullDateTime.format(new Date(match.startTime)) : 'To be confirmed'}
         </InfoRow>
         {scorecard?.venue && <InfoRow label="Venue">{scorecard.venue}</InfoRow>}
         <InfoRow label="Status">{STATUS_TEXT[match.status] ?? match.status}</InfoRow>
+        {isChess(match) && (
+          <>
+            {match.details?.round && <InfoRow label="Round">{match.details.round}</InfoRow>}
+            {[['White', match.homeTeam, match.details?.white], ['Black', match.awayTeam, match.details?.black]].map(([label, name, p]) => (
+              <InfoRow key={label} label={label}>
+                <span className="font-semibold">{name}</span>
+                {playerLine(p) && <span className="block font-mono text-xs text-muted">{playerLine(p)}</span>}
+              </InfoRow>
+            ))}
+            {resultText(match.details) && (
+              <InfoRow label="Result"><span className="font-mono">{resultText(match.details)}</span></InfoRow>
+            )}
+            {(speedLabel(match.details?.speed) || match.details?.timeControl) && (
+              <InfoRow label="Time control">
+                {speedLabel(match.details?.speed)}
+                {match.details?.timeControl && <span className="block text-xs text-muted">{match.details.timeControl}</span>}
+              </InfoRow>
+            )}
+            {match.details?.location && <InfoRow label="Venue">{match.details.location}</InfoRow>}
+          </>
+        )}
         {isTennis(match) && (
           <>
             {match.details?.round && <InfoRow label="Round">{match.details.round}</InfoRow>}
@@ -383,7 +407,9 @@ export function MatchPage({ id }) {
 
   useEffect(() => {
     if (!match) return
-    const score = isCricket(match) || match.status === STATUS.SCHEDULED ? ' vs ' : ` ${match.homeScore}–${match.awayScore} `
+    const score = isChess(match)
+      ? (resultText(match.details) ? ` ${resultText(match.details)} ` : ' vs ')
+      : isCricket(match) || match.status === STATUS.SCHEDULED ? ' vs ' : ` ${match.homeScore}–${match.awayScore} `
     document.title = `${match.homeTeam}${score}${match.awayTeam} · KhelScores`
     return () => {
       document.title = 'KhelScores'
@@ -427,6 +453,23 @@ export function MatchPage({ id }) {
         </div>
 
         <div className="min-w-0 space-y-4">
+          {isChess(match) && match.details?.url ? (
+          <a
+            href={match.details.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-3 rounded-lg border border-amber/60 bg-amber/5 px-4 py-3 transition hover:bg-amber/10"
+          >
+            <span>
+              <span className="block font-bold tracking-[0.12em] text-amber uppercase">
+                {match.status === STATUS.LIVE ? 'Watch live on Lichess' : 'Replay on Lichess'}
+              </span>
+              <span className="block text-sm text-muted">The board, every move, clocks and engine evaluation</span>
+            </span>
+            <ExternalLink className="size-5 shrink-0 text-amber" aria-hidden />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+          ) : (
           <a
             href={googleMatchUrl(match)}
             target="_blank"
@@ -448,6 +491,7 @@ export function MatchPage({ id }) {
             <ExternalLink className="size-5 shrink-0 text-amber" aria-hidden />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
+          )}
 
           <MatchInfo match={match} scorecard={scorecard.data?.data} />
           {isBasketball(match) && <QuarterScores match={match} />}

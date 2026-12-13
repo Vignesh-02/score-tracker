@@ -6,6 +6,7 @@ import { useNow } from '../lib/useNow.js'
 import { matchMinute } from '../lib/football-clock.js'
 import { gameClock, isBasketball } from '../lib/basketball.js'
 import { isTennis, setsText, tennisClock } from '../lib/tennis.js'
+import { chessFooter, isChess, points } from '../lib/chess.js'
 import { matchPath, onAppLinkClick } from '../lib/route.js'
 
 const ledTone = (idle, lit) => (idle ? 'text-muted' : lit ? 'text-amber glow-amber' : 'text-amber-dim')
@@ -87,17 +88,31 @@ function InningsBox({ innings, lit, idle, live, scored }) {
   )
 }
 
-function TeamRow({ name, lit, serving, children }) {
+// Chess: a small square in the player's colour
+function PieceColour({ colour }) {
+  return (
+    <span
+      className={`size-3 shrink-0 rounded-[2px] border border-muted ${colour === 'white' ? 'bg-ink' : 'bg-board'}`}
+      title={colour === 'white' ? 'White' : 'Black'}
+    >
+      <span className="sr-only">({colour})</span>
+    </span>
+  )
+}
+
+// `serving`: the tennis server, or the chess player to move
+function TeamRow({ name, lit, serving, servingLabel = 'Serving', colour, children }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span
         className={`flex min-w-0 items-center gap-2 text-xl font-semibold tracking-wide uppercase sm:text-2xl ${lit ? 'text-ink' : 'text-ink/80'}`}
         title={name}
       >
+        {colour && <PieceColour colour={colour} />}
         <span className="truncate">{name}</span>
         {serving && (
-          <span className="size-2 shrink-0 rounded-full bg-amber shadow-[0_0_6px_var(--color-amber)]" title="Serving">
-            <span className="sr-only">(serving)</span>
+          <span className="size-2 shrink-0 rounded-full bg-amber shadow-[0_0_6px_var(--color-amber)]" title={servingLabel}>
+            <span className="sr-only">({servingLabel.toLowerCase()})</span>
           </span>
         )}
       </span>
@@ -136,7 +151,7 @@ function StatusPill({ match, overdue, now }) {
   }
 
   if (match.status === STATUS.FINISHED) {
-    const label = match.sport === 'Football' ? 'FT' : isCricket(match) ? 'Result' : 'Final'
+    const label = match.sport === 'Football' ? 'FT' : isCricket(match) || isChess(match) ? 'Result' : 'Final'
     return <span className={`text-muted ${base}`}>{label}</span>
   }
 
@@ -162,6 +177,13 @@ function footerText(match, now, overdue) {
     return parts.join(' · ') || kickoff
   }
 
+  // Chess: the round and the ratings
+  if (isChess(match)) {
+    const text = chessFooter(match.details)
+    if (match.status === STATUS.SCHEDULED) return [text, kickoff].filter(Boolean).join(' · ')
+    return text || kickoff
+  }
+
   if (match.status === STATUS.LIVE) return `${isBasketball(match) ? 'Tip-off' : 'Started'} ${kickoff}`
   if (match.status === STATUS.FINISHED) {
     // Football's half-time score, when the provider sent one
@@ -177,6 +199,8 @@ function celebrationLabel(match, scored) {
   if (isCricket(match)) return scored.wicket ? 'Wicket!' : null
   // Basketball scores every few seconds: the cell's flash is enough
   if (isBasketball(match)) return null
+  // Chess only scores at the end: the result shows as the card's status
+  if (isChess(match)) return null
   if (isTennis(match)) return 'Set!'
   return match.sport === 'Football' ? 'Goal!' : 'Score!'
 }
@@ -188,6 +212,7 @@ export function MatchCard({ match, link = true }) {
   const isUpcoming = match.status === STATUS.SCHEDULED
   const overdue = isOverdue(match, now)
   const cricket = isCricket(match)
+  const chess = isChess(match)
 
   const { homeScore, awayScore, _scored: scored } = match
   const label = celebrationLabel(match, scored)
@@ -211,7 +236,7 @@ export function MatchCard({ match, link = true }) {
       />
     ) : (
       <GoalsBox
-        value={isUpcoming ? '–' : side === 'home' ? homeScore : awayScore}
+        value={isChess(match) ? points(match, side) : isUpcoming ? '–' : side === 'home' ? homeScore : awayScore}
         lit={litSide === side}
         idle={isUpcoming}
         scored={flashFor(side)}
@@ -282,12 +307,18 @@ export function MatchCard({ match, link = true }) {
       </div>
 
       <div className="space-y-2.5 px-4 py-4">
-        <TeamRow name={match.homeTeam} lit={litSide === 'home'} serving={isLive && match.details?.server === 'home'}>
-          {scoreCell('home')}
-        </TeamRow>
-        <TeamRow name={match.awayTeam} lit={litSide === 'away'} serving={isLive && match.details?.server === 'away'}>
-          {scoreCell('away')}
-        </TeamRow>
+        {['home', 'away'].map((side) => (
+          <TeamRow
+            key={side}
+            name={side === 'home' ? match.homeTeam : match.awayTeam}
+            lit={litSide === side}
+            serving={isLive && (chess ? match.details?.toMove : match.details?.server) === side}
+            servingLabel={chess ? 'To move' : 'Serving'}
+            colour={chess ? (side === 'home' ? 'white' : 'black') : null}
+          >
+            {scoreCell(side)}
+          </TeamRow>
+        ))}
       </div>
 
       <div
