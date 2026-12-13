@@ -1,10 +1,32 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, lt, ne } from 'drizzle-orm';
 import { db } from '../db/db.js';
 import { matches } from '../db/schema.js';
 import { syncMatchStatus } from '../utils/match-status.js';
 import { MATCH_STATUS } from '../validation/matches.js';
 
 const DEFAULT_INTERVAL_MS = 30_000;
+
+// How long past its expected end a match from a provider that isn't being
+// synced stays live
+const UNSYNCED_GRACE_MS = 60 * 60_000;
+
+// Provider matches get their status from the provider. When its sync is off
+// (no API key, e.g. on a dev machine), nothing updates them, and those that
+// were live when it stopped would show as live forever. Once well past their
+// expected end they're marked finished; the score stays as last synced.
+// `sources`: the providers whose sync isn't running. Returns the changed rows.
+export async function settleUnsyncedMatches(sources, { now = Date.now() } = {}) {
+    if (sources.length === 0) return [];
+    return db
+        .update(matches)
+        .set({ status: MATCH_STATUS.FINISHED })
+        .where(and(
+            inArray(matches.source, sources),
+            eq(matches.status, MATCH_STATUS.LIVE),
+            lt(matches.endTime, new Date(now - UNSYNCED_GRACE_MS)),
+        ))
+        .returning();
+}
 
 // Brings each match's status up to date with the current time and calls
 // onChange(match) for every match whose status actually changed.
@@ -35,8 +57,10 @@ export async function syncStatuses(matchList, onChange) {
 }
 
 // Runs syncStatuses on a timer so statuses change (and get broadcast) even when
-// nobody is calling GET /matches. Returns a function that stops the job.
-export function startStatusSync({ onChange, intervalMs = DEFAULT_INTERVAL_MS } = {}) {
+// nobody is calling GET /matches. `unsyncedSources()`: the providers whose
+// sync isn't running (see settleUnsyncedMatches). Returns a function that
+// stops the job.
+export function startStatusSync({ onChange, unsyncedSources = () => [], intervalMs = DEFAULT_INTERVAL_MS } = {}) {
     let running = false;
 
     async function tick() {
@@ -53,6 +77,10 @@ export function startStatusSync({ onChange, intervalMs = DEFAULT_INTERVAL_MS } =
                 .where(and(ne(matches.status, MATCH_STATUS.FINISHED), eq(matches.source, 'manual')));
 
             await syncStatuses(active, onChange);
+
+            const settled = await settleUnsyncedMatches(unsyncedSources());
+            for (const match of settled) onChange?.(match);
+            if (settled.length) console.log(`Marked ${settled.length} unsynced live match(es) as finished`);
         } catch (e) {
             console.error('Status sync failed:', e);
         } finally {

@@ -20,6 +20,7 @@ import { clearHeadToHeadCache, createHeadToHeadHandler } from '../src/routes/hea
 import { clearScorecardState, createScorecardHandler } from '../src/routes/scorecard.js';
 import { clearSettleState, saveFixtures, settleMissingMatches } from '../src/jobs/cricket-sync.js';
 import { syncCricketTables } from '../src/jobs/cricket-tables-sync.js';
+import { settleUnsyncedMatches } from '../src/jobs/status-sync.js';
 import { toMatchRow as toCricketRow, toPointsTable } from '../src/providers/cricketdata.js';
 import express from 'express';
 
@@ -398,6 +399,29 @@ describe('Stale provider match catch-up', () => {
         const { urls } = await withFakeFetch([], () => catchUpStaleMatches());
         const requested = urls.flatMap((url) => new URL(url).searchParams.get('ids')?.split(',') ?? []);
         assert.ok(!requested.includes(externalId));
+    });
+});
+
+describe('Matches of providers whose sync is off', () => {
+    it('are marked finished once over an hour past their expected end; others are left alone', async () => {
+        const now = Date.now();
+        const hour = 3600e3;
+        const base = { sport: 'TEST', awayTeam: 'TEST', status: 'live', startTime: new Date(now - 10 * hour) };
+        const rows = await db.insert(matches).values([
+            { ...base, source: 'TEST-unsynced', externalId: 'old', homeTeam: 'TEST long over', endTime: new Date(now - 2 * hour) },
+            { ...base, source: 'TEST-unsynced', externalId: 'recent', homeTeam: 'TEST just over', endTime: new Date(now - 30 * 60e3) },
+            { ...base, source: 'TEST-synced', externalId: 'old', homeTeam: 'TEST synced', endTime: new Date(now - 2 * hour) },
+        ]).returning();
+        rows.forEach((r) => createdMatchIds.push(r.id));
+
+        const settled = await settleUnsyncedMatches(['TEST-unsynced'], { now });
+        assert.deepEqual(settled.map((m) => m.homeTeam), ['TEST long over']);
+        assert.equal(settled[0].status, 'finished');
+
+        const after = await db.select().from(matches).where(inArray(matches.id, rows.map((r) => r.id)));
+        const statusOf = (name) => after.find((m) => m.homeTeam === name).status;
+        assert.deepEqual(['TEST just over', 'TEST synced'].map(statusOf), ['live', 'live']);
+        assert.deepEqual(await settleUnsyncedMatches([], { now }), []);
     });
 });
 
