@@ -276,7 +276,9 @@ describe('Provider sync', () => {
         const [saved] = await db.select().from(matches).where(eq(matches.externalId, id));
         assert.equal(saved.details.phase, 'IN_PLAY');
         assert.equal(saved.details.clock.kickoffAt, new Date(start).toISOString());
-        assert.ok(Date.now() - Date.parse(saved.details.clock.secondHalfAt) < 2 * 60_000);
+        // Dated the provider's delay (6 min) before we saw it
+        const ago = Date.now() - Date.parse(saved.details.clock.secondHalfAt);
+        assert.ok(ago >= 6 * 60_000 && ago < 7 * 60_000, `restart dated ${ago} ms ago`);
     });
 
     it('passes the match before the change to onChange, which records feed lines', async () => {
