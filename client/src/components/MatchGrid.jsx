@@ -1,6 +1,6 @@
 import { AnimatePresence, LayoutGroup } from 'motion/react'
 import { MatchCard, MatchCardSkeleton } from './MatchCard.jsx'
-import { groupByDay } from '../lib/matches.js'
+import { groupByDay, groupBySport } from '../lib/matches.js'
 import { formatDay } from '../lib/format.js'
 import { useNow } from '../lib/useNow.js'
 
@@ -33,15 +33,31 @@ function dayLabel({ key, matches }, now) {
   return formatDay(matches[0].startTime, now)
 }
 
+// "Basketball" is all NBA for now
+const SPORT_HEADINGS = { Basketball: 'NBA' }
+
 // One tab's matches. Fixtures and results are split by day ("Today",
-// "Tomorrow", "Sat 14 Nov"); live matches are one grid.
-export function MatchGrid({ matches, byDay = false, accent = 'bg-amber' }) {
+// "Tomorrow", "Sat 14 Nov"); live matches by sport (`bySport`: the sports to
+// put first, then `sportOrder`), or one grid when they're all one sport.
+export function MatchGrid({ matches, byDay = false, bySport = null, sportOrder = [], accent = 'bg-amber' }) {
   const now = useNow()
+  const sports = bySport ? groupBySport(matches, bySport, sportOrder) : []
 
   return (
     // LayoutGroup lets cards slide into place as others leave the tab
     <LayoutGroup>
-      {byDay ? (
+      {sports.length > 1 ? (
+        <div className="space-y-8">
+          {sports.map(({ key, matches: list }) => (
+            <section key={key} aria-label={SPORT_HEADINGS[key] ?? key}>
+              <DayHeading accent={accent} count={list.length}>
+                {SPORT_HEADINGS[key] ?? key}
+              </DayHeading>
+              <Cards matches={list} />
+            </section>
+          ))}
+        </div>
+      ) : byDay ? (
         <div className="space-y-8">
           {groupByDay(matches, now).map((day) => (
             <section key={day.key} aria-label={dayLabel(day, now)}>

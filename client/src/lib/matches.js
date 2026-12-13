@@ -117,6 +117,36 @@ export function filterOptions(list, sport, visible = list) {
   }
 }
 
+// Only the given sports (a visitor's "My sports"); every match when none
+export function onlySports(list, sports) {
+  if (!sports?.length) return list
+  return list.filter((match) => sports.some((sport) => sameText(match.sport, sport)))
+}
+
+// Splits an already sorted list by sport, keeping the order within each:
+// the `preferred` sports first (in that order), then `order`, then the rest
+// by name. [{ key, matches }]
+export function groupBySport(list, preferred = [], order = []) {
+  const groups = new Map()
+  for (const match of list) {
+    const key = match.sport ?? 'Other'
+    const existing = [...groups.keys()].find((k) => sameText(k, key)) ?? key
+    if (!groups.has(existing)) groups.set(existing, [])
+    groups.get(existing).push(match)
+  }
+
+  const rank = (sport) => {
+    const p = preferred.findIndex((s) => sameText(s, sport))
+    if (p !== -1) return p
+    const o = order.findIndex((s) => sameText(s, sport))
+    return o !== -1 ? preferred.length + o : preferred.length + order.length
+  }
+
+  return [...groups]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([key, matches]) => ({ key, matches }))
+}
+
 // ---------- applying WebSocket messages to the cached list ----------
 
 // Adds the match, or replaces the cached copy, keeping any local UI fields

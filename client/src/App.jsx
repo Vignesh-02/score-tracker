@@ -9,7 +9,8 @@ import { MatchPage } from './components/MatchPage.jsx'
 import { useRoute } from './lib/route.js'
 import { tabId, tabPanelId } from './lib/tabs.js'
 import { fetchMatches, matchesQueryKey } from './lib/api.js'
-import { ALL, MATCH_TABS, STATUS, TAB, filterMatches, filterOptions, groupMatches, isOverdue, matchesForTab } from './lib/matches.js'
+import { ALL, MATCH_TABS, STATUS, TAB, filterMatches, filterOptions, groupMatches, isOverdue, matchesForTab, onlySports } from './lib/matches.js'
+import { SPORT_ORDER, useMySports } from './lib/mySports.js'
 import { formatCountdown, formatKickoff } from './lib/format.js'
 import { useNow } from './lib/useNow.js'
 import { useFilters } from './lib/useFilters.js'
@@ -64,6 +65,7 @@ function Matches() {
     queryFn: () => fetchMatches(),
   })
   const [filters, setFilters] = useFilters()
+  const [mySports, setMySports] = useMySports()
   const now = useNow()
 
   // score_update is only sent to subscribers, so every live match is subscribed
@@ -93,9 +95,14 @@ function Matches() {
   const { tab } = filters
   const isFiltered = filters.sport !== ALL || filters.competition !== ALL
 
+  // "My sports" narrows "All"; picking one sport's chip shows that sport
+  // whether or not it's one of them
+  const base = filters.sport === ALL ? onlySports(matches, mySports) : matches
+  const allSports = [...new Set([...SPORT_ORDER, ...matches.map((m) => m.sport).filter(Boolean)])]
+
   // Tab counts follow the sport and competition filters; the sport and
   // competition counts follow the open tab. Tables has no count.
-  const groups = groupMatches(filterMatches(matches, filters), now)
+  const groups = groupMatches(filterMatches(base, filters), now)
   const counts = Object.fromEntries(MATCH_TABS.map((t) => [t, matchesForTab(groups, t).length]))
 
   if (tab === TAB.TABLES) {
@@ -106,6 +113,7 @@ function Matches() {
           <Tables
             competitionName={filters.competition}
             sportName={filters.sport}
+            mySports={mySports}
             matches={matches}
             onSelect={(competition) => setFilters({ sport: competition.sport, competition: competition.name })}
           />
@@ -116,18 +124,35 @@ function Matches() {
 
   const shown = matchesForTab(groups, tab)
   const inTab = matchesForTab(groupMatches(matches, now), tab)
+  const inTabMine = matchesForTab(groupMatches(base, now), tab)
   const clearFilters = () => setFilters({ sport: ALL, competition: ALL })
 
   let content
   if (shown.length > 0) {
-    content = <MatchGrid matches={shown} byDay={tab !== TAB.LIVE} accent={TAB_ACCENT[tab]} />
+    content = (
+      <MatchGrid
+        matches={shown}
+        byDay={tab !== TAB.LIVE}
+        // Live: a section per sport, the visitor's sports first
+        bySport={tab === TAB.LIVE ? mySports : null}
+        sportOrder={SPORT_ORDER}
+        accent={TAB_ACCENT[tab]}
+      />
+    )
   } else if (tab === TAB.LIVE) {
     const next = groups.upcoming.find((m) => !isOverdue(m, now) && m.startTime)
     content = <NothingLive next={next} fixtures={counts[TAB.FIXTURES]} onShowFixtures={() => setFilters({ tab: TAB.FIXTURES })} />
   } else {
     content = (
       <EmptyPanel title={tab === TAB.FIXTURES ? 'No fixtures in the next two weeks' : 'No recent results'}>
-        {isFiltered ? (
+        {!isFiltered && mySports.length > 0 ? (
+          <>
+            <p className="mt-1 text-muted">Nothing in your sports. Other sports may have some.</p>
+            <button type="button" onClick={() => setMySports([])} className={actionClass}>
+              Show all sports
+            </button>
+          </>
+        ) : isFiltered ? (
           <>
             <p className="mt-1 text-muted">Try another sport or competition.</p>
             <button type="button" onClick={clearFilters} className={actionClass}>
@@ -148,8 +173,11 @@ function Matches() {
       <Filters
         options={filterOptions(matches, filters.sport, inTab)}
         filters={filters}
-        total={inTab.length}
+        total={inTabMine.length}
         onChange={setFilters}
+        mySports={mySports}
+        allSports={allSports}
+        onMySportsChange={setMySports}
       />
 
       <div role="tabpanel" id={tabPanelId(tab)} aria-labelledby={tabId(tab)}>
