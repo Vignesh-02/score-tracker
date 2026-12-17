@@ -12,10 +12,12 @@ import { getFootballSyncStatus, startFootballSync } from './jobs/football-sync.j
 import { getCricketSyncStatus, startCricketSync } from './jobs/cricket-sync.js';
 import { getBasketballSyncStatus, startBasketballSync } from './jobs/basketball-sync.js';
 import { getTennisSyncStatus, startTennisSync } from './jobs/tennis-sync.js';
+import { getChessSyncStatus, startChessSync } from './jobs/chess-sync.js';
 import { SOURCE as FOOTBALL_SOURCE } from './providers/football-data.js';
 import { SOURCE as CRICKET_SOURCE } from './providers/cricketdata.js';
 import { SOURCE as BASKETBALL_SOURCE } from './providers/balldontlie.js';
 import { SOURCE as TENNIS_SOURCE } from './providers/livetennisapi.js';
+import { SOURCE as CHESS_SOURCE } from './providers/lichess.js';
 import { startFootballStatsSync } from './jobs/football-stats-sync.js';
 import { competitionRouter } from './routes/competitions.js';
 import { headToHeadRouter } from './routes/head2head.js';
@@ -108,6 +110,7 @@ let stopFootballSync = () => {};
 let stopCricketSync = () => {};
 let stopBasketballSync = () => {};
 let stopTennisSync = () => {};
+let stopChessSync = () => {};
 let stopFootballStatsSync = () => {};
 
 // Each provider's matches and whether its sync is running
@@ -116,6 +119,7 @@ const PROVIDER_SYNCS = [
     [CRICKET_SOURCE, getCricketSyncStatus],
     [BASKETBALL_SOURCE, getBasketballSyncStatus],
     [TENNIS_SOURCE, getTennisSyncStatus],
+    [CHESS_SOURCE, getChessSyncStatus],
 ];
 const unsyncedSources = () => PROVIDER_SYNCS.filter(([, status]) => !status().enabled).map(([source]) => source);
 
@@ -135,6 +139,10 @@ function startJobs() {
     // The main tennis matches from Live Tennis API, every 10-60 min while one
     // is on, rationed to the free plan's 100 requests a day
     stopTennisSync = startTennisSync(providerCallbacks);
+
+    // Games from the top chess events on Lichess, every minute while a round
+    // is being played
+    stopChessSync = startChessSync(providerCallbacks);
 
     // League tables and top scorers from football-data.org, each refreshed
     // every 30 min, one request every 20s
@@ -169,6 +177,7 @@ async function shutdown(reason, exitCode = 0) {
         stopCricketSync();
         stopBasketballSync();
         stopTennisSync();
+        stopChessSync();
         stopFootballStatsSync();
         await closeWebSockets();
         // Stops accepting connections and waits for in-flight requests

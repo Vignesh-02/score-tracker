@@ -12,7 +12,7 @@ export function Header() {
             <span>Scores</span>
           </h1>
           <p className="mt-2 text-sm font-semibold tracking-[0.25em] text-muted uppercase">
-            Live football, cricket, NBA &amp; tennis scores, as they happen
+            Live football, cricket, NBA, tennis &amp; chess scores, as they happen
           </p>
         </div>
         <ConnectionBadge />

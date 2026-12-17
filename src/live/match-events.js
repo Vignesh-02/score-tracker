@@ -16,6 +16,24 @@ const inningsLine = (i) => `${i.runs}/${i.wickets} (${i.overs} ov)`;
 const isCricket = (m) => Array.isArray(m.details?.innings) || m.sport?.toLowerCase() === 'cricket';
 const isBasketball = (m) => m.sport?.toLowerCase() === 'basketball';
 const isTennis = (m) => m.sport?.toLowerCase() === 'tennis';
+const isChess = (m) => m.sport?.toLowerCase() === 'chess';
+
+// ---------- chess ----------
+
+// The start and the result; nothing per move. home is White.
+function chessEvents(previous, next) {
+    if (previous.status !== LIVE && next.status === LIVE) {
+        return [{ eventType: 'start', team: null, message: `Game started · ${next.homeTeam} has White` }];
+    }
+    if (previous.status === FINISHED || next.status !== FINISHED) return [];
+
+    const result = next.details?.result;
+    if (result === '½-½') return [{ eventType: 'result', team: null, message: `Draw · ${next.homeTeam} ½–½ ${next.awayTeam}` }];
+    const side = result === '1-0' ? 'home' : result === '0-1' ? 'away' : null;
+    if (!side) return [{ eventType: 'result', team: null, message: 'Game over' }];
+    const winner = teamFor(next, side);
+    return [{ eventType: 'result', team: winner, message: `${winner} wins with ${side === 'home' ? 'White' : 'Black'} · ${result.replace('-', '–')}` }];
+}
 
 // ---------- tennis ----------
 
@@ -160,6 +178,7 @@ export function describeChange(previous, next, now = Date.now()) {
     const cricket = isCricket(next);
     const basketball = isBasketball(next);
     const tennis = isTennis(next);
+    if (isChess(next)) return chessEvents(previous, next);
     const events = [];
 
     if (previous.status !== LIVE && next.status === LIVE) {

@@ -21,6 +21,7 @@ import { clearScorecardState, createScorecardHandler } from '../src/routes/score
 import { clearSettleState, saveFixtures, settleMissingMatches } from '../src/jobs/cricket-sync.js';
 import { syncCricketTables } from '../src/jobs/cricket-tables-sync.js';
 import { settleUnsyncedMatches } from '../src/jobs/status-sync.js';
+import { catchUpStaleRounds } from '../src/jobs/chess-sync.js';
 import { toMatchRow as toCricketRow, toPointsTable } from '../src/providers/cricketdata.js';
 import express from 'express';
 
@@ -422,6 +423,53 @@ describe('Matches of providers whose sync is off', () => {
         const statusOf = (name) => after.find((m) => m.homeTeam === name).status;
         assert.deepEqual(['TEST just over', 'TEST synced'].map(statusOf), ['live', 'live']);
         assert.deepEqual(await settleUnsyncedMatches([], { now }), []);
+    });
+});
+
+describe('Chess games left in progress', () => {
+    it('re-fetches stale rounds, saves results, and closes games a finished, deleted or abandoned round left behind', async () => {
+        const now = Date.now();
+        const hour = 3600e3;
+        const source = 'TEST-chess';
+        const game = (externalId, startedAgo, status = 'live') => ({
+            source, externalId, sport: 'TEST', homeTeam: `TEST ${externalId}`, awayTeam: 'TEST',
+            status, startTime: new Date(now - startedAgo), endTime: new Date(now - startedAgo + 6 * hour),
+        });
+        const rows = await db.insert(matches).values([
+            game('done:won', 30 * hour),
+            game('done:unplayed', 30 * hour, 'scheduled'),
+            game('gone:g1', 26 * hour),
+            game('slow:g1', 20 * hour),
+            game('dead:g1', 72 * hour),
+            game('recent:g1', hour),
+        ]).returning();
+        rows.forEach((r) => createdMatchIds.push(r.id));
+
+        const fetched = [];
+        const fetchRound = async (roundId) => {
+            fetched.push(roundId);
+            if (roundId === 'gone') throw Object.assign(new Error('Lichess responded 404'), { status: 404 });
+            if (roundId === 'done') {
+                const won = { ...game('done:won', 30 * hour), status: 'finished', homeScore: 2, awayScore: 0, details: { result: '1-0' } };
+                return { rows: [won], finished: true };
+            }
+            // Still "in progress" on Lichess
+            return { rows: [], finished: false };
+        };
+
+        const result = await catchUpStaleRounds({}, { now, source, fetch: fetchRound, gapMs: 0 });
+        assert.deepEqual(fetched, ['dead', 'done', 'gone', 'slow']);
+        assert.deepEqual(result, { rounds: 4, updated: 1, closed: 3 });
+
+        const after = await db.select().from(matches).where(inArray(matches.id, rows.map((r) => r.id)));
+        const byId = Object.fromEntries(after.map((m) => [m.externalId, m]));
+        assert.deepEqual([byId['done:won'].status, byId['done:won'].details.result], ['finished', '1-0']);
+        assert.equal(byId['done:unplayed'].status, 'finished');
+        assert.equal(byId['gone:g1'].status, 'finished');
+        assert.equal(byId['dead:g1'].status, 'finished');
+        // Not yet given up on, and too recent to be stale
+        assert.equal(byId['slow:g1'].status, 'live');
+        assert.equal(byId['recent:g1'].status, 'live');
     });
 });
 

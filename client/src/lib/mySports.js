@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 const KEY = 'khelscores:my-sports'
 
 // The usual order of sports; any others follow by name
-export const SPORT_ORDER = ['Football', 'Cricket', 'Basketball', 'Tennis']
+export const SPORT_ORDER = ['Football', 'Cricket', 'Basketball', 'Tennis', 'Chess']
 
 function read() {
   try {
