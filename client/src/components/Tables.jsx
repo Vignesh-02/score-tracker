@@ -359,13 +359,15 @@ function SportSwitch({ sports, value, onChange }) {
 // football, top scorers. The choice is the same sport and `competition`
 // filters the match tabs use, so switching to Results afterwards shows that
 // competition's results.
-export function Tables({ competitionName, sportName, onSelect, matches }) {
+export function Tables({ competitionName, sportName, mySports = [], onSelect, matches }) {
   const now = useNow()
   const list = useQuery({ queryKey: competitionsQueryKey, queryFn: fetchCompetitions, staleTime: STALE_MS })
   const competitions = list.data ?? []
   const selected =
     competitions.find((c) => c.name === competitionName) ??
     competitions.find((c) => c.sport === sportName) ??
+    // Otherwise the first of the visitor's sports that has a table
+    competitions.find((c) => mySports.some((s) => s.toLowerCase() === c.sport?.toLowerCase())) ??
     competitions[0]
   const sports = [...new Set(competitions.map((c) => c.sport))]
   const sameSport = competitions.filter((c) => c.sport === selected?.sport)

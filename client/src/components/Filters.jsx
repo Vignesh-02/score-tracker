@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { ALL } from '../lib/matches.js'
+import { MySports } from './MySports.jsx'
 
 function Chip({ active, onClick, children }) {
   return (
@@ -20,20 +21,23 @@ function Chip({ active, onClick, children }) {
 
 const Count = ({ children }) => <span className="font-mono text-xs opacity-70">{children}</span>
 
-export function Filters({ options, filters, total, onChange }) {
+// `mySports`: the sports the visitor follows; when set, "All" becomes "My
+// sports" (just those). The single-sport chips still show every sport.
+export function Filters({ options, filters, total, onChange, mySports = [], allSports = [], onMySportsChange }) {
   const { sports, competitions } = options
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by sport">
         <Chip active={filters.sport === ALL} onClick={() => onChange({ sport: ALL })}>
-          All <Count>{total}</Count>
+          {mySports.length ? 'My sports' : 'All'} <Count>{total}</Count>
         </Chip>
         {sports.map(({ value, count }) => (
           <Chip key={value} active={filters.sport === value} onClick={() => onChange({ sport: value })}>
             {value} <Count>{count}</Count>
           </Chip>
         ))}
+        {onMySportsChange && <MySports sports={allSports} selected={mySports} onChange={onMySportsChange} />}
       </div>
 
       {competitions.length > 0 && (
