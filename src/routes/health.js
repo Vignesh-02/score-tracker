@@ -3,6 +3,7 @@ import { checkDatabase } from '../db/db.js';
 import { getFootballSyncStatus } from '../jobs/football-sync.js';
 import { getCricketSyncStatus } from '../jobs/cricket-sync.js';
 import { getBasketballSyncStatus } from '../jobs/basketball-sync.js';
+import { getTennisSyncStatus } from '../jobs/tennis-sync.js';
 import { getFootballStatsSyncStatus } from '../jobs/football-stats-sync.js';
 
 // This long without a success means scores on screen may be out of date.
@@ -67,6 +68,8 @@ export function healthRouter({ isShuttingDown }) {
             footballSync: { ...football, stale: footballStale },
             cricketSync: { ...cricket, stale: cricketStale },
             basketballSync: { ...basketball, stale: basketballStale },
+            // Informational only: it can sleep for hours when nothing is on
+            tennisSync: getTennisSyncStatus(),
             // Informational only: old tables don't make the server degraded
             footballStatsSync: getFootballStatsSyncStatus(),
         });

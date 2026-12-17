@@ -5,6 +5,7 @@ import { formatCountdown, formatKickoff } from '../lib/format.js'
 import { useNow } from '../lib/useNow.js'
 import { matchMinute } from '../lib/football-clock.js'
 import { gameClock, isBasketball } from '../lib/basketball.js'
+import { isTennis, setsText, tennisClock } from '../lib/tennis.js'
 import { matchPath, onAppLinkClick } from '../lib/route.js'
 
 const ledTone = (idle, lit) => (idle ? 'text-muted' : lit ? 'text-amber glow-amber' : 'text-amber-dim')
@@ -86,14 +87,19 @@ function InningsBox({ innings, lit, idle, live, scored }) {
   )
 }
 
-function TeamRow({ name, lit, children }) {
+function TeamRow({ name, lit, serving, children }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span
-        className={`min-w-0 truncate text-xl font-semibold tracking-wide uppercase sm:text-2xl ${lit ? 'text-ink' : 'text-ink/80'}`}
+        className={`flex min-w-0 items-center gap-2 text-xl font-semibold tracking-wide uppercase sm:text-2xl ${lit ? 'text-ink' : 'text-ink/80'}`}
         title={name}
       >
-        {name}
+        <span className="truncate">{name}</span>
+        {serving && (
+          <span className="size-2 shrink-0 rounded-full bg-amber shadow-[0_0_6px_var(--color-amber)]" title="Serving">
+            <span className="sr-only">(serving)</span>
+          </span>
+        )}
       </span>
       {children}
     </div>
@@ -108,7 +114,8 @@ function StatusPill({ match, overdue, now }) {
     // for it; basketball's quarter and clock ("Q3 4:12")
     const clock = match.sport === 'Football'
       ? matchMinute(match.details, now)
-      : isBasketball(match) ? { label: gameClock(match.details) } : null
+      : isBasketball(match) ? { label: gameClock(match.details) }
+      : isTennis(match) ? { label: tennisClock(match.details) } : null
     return (
       <span className={`flex shrink-0 items-center gap-2 text-live ${base}`}>
         <span className="relative flex size-2">
@@ -119,7 +126,7 @@ function StatusPill({ match, overdue, now }) {
         {clock?.label && (
           <span
             className="font-mono tracking-normal text-ink tabular-nums"
-            title={isBasketball(match) ? undefined : 'Estimated from kick-off and half-time'}
+            title={match.sport === 'Football' ? 'Estimated from kick-off and half-time' : undefined}
           >
             {clock.label}
           </span>
@@ -146,6 +153,15 @@ function footerText(match, now, overdue) {
 
   const kickoff = formatKickoff(match.startTime, now)
 
+  // Tennis: the games of each set, and the round
+  if (isTennis(match) && match.status !== STATUS.SCHEDULED) {
+    const parts = [setsText(match.details), match.details?.round].filter(Boolean)
+    if (match.details?.outcome === 'retired') parts.push('retired')
+    if (match.details?.outcome === 'walkover') parts.push('walkover')
+    if (match.details?.outcome === 'cancelled') parts.push('cancelled')
+    return parts.join(' · ') || kickoff
+  }
+
   if (match.status === STATUS.LIVE) return `${isBasketball(match) ? 'Tip-off' : 'Started'} ${kickoff}`
   if (match.status === STATUS.FINISHED) {
     // Football's half-time score, when the provider sent one
@@ -161,6 +177,7 @@ function celebrationLabel(match, scored) {
   if (isCricket(match)) return scored.wicket ? 'Wicket!' : null
   // Basketball scores every few seconds: the cell's flash is enough
   if (isBasketball(match)) return null
+  if (isTennis(match)) return 'Set!'
   return match.sport === 'Football' ? 'Goal!' : 'Score!'
 }
 
@@ -265,10 +282,10 @@ export function MatchCard({ match, link = true }) {
       </div>
 
       <div className="space-y-2.5 px-4 py-4">
-        <TeamRow name={match.homeTeam} lit={litSide === 'home'}>
+        <TeamRow name={match.homeTeam} lit={litSide === 'home'} serving={isLive && match.details?.server === 'home'}>
           {scoreCell('home')}
         </TeamRow>
-        <TeamRow name={match.awayTeam} lit={litSide === 'away'}>
+        <TeamRow name={match.awayTeam} lit={litSide === 'away'} serving={isLive && match.details?.server === 'away'}>
           {scoreCell('away')}
         </TeamRow>
       </div>
