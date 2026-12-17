@@ -8,9 +8,12 @@ import { attachWebSocketServer } from './ws/server.js';
 import { securityMiddleware } from './arcjet.js';
 import { httpRateLimit, trustedProxies } from './rate-limit.js';
 import { startStatusSync } from './jobs/status-sync.js';
-import { startFootballSync } from './jobs/football-sync.js';
-import { startCricketSync } from './jobs/cricket-sync.js';
-import { startBasketballSync } from './jobs/basketball-sync.js';
+import { getFootballSyncStatus, startFootballSync } from './jobs/football-sync.js';
+import { getCricketSyncStatus, startCricketSync } from './jobs/cricket-sync.js';
+import { getBasketballSyncStatus, startBasketballSync } from './jobs/basketball-sync.js';
+import { SOURCE as FOOTBALL_SOURCE } from './providers/football-data.js';
+import { SOURCE as CRICKET_SOURCE } from './providers/cricketdata.js';
+import { SOURCE as BASKETBALL_SOURCE } from './providers/balldontlie.js';
 import { startFootballStatsSync } from './jobs/football-stats-sync.js';
 import { competitionRouter } from './routes/competitions.js';
 import { headToHeadRouter } from './routes/head2head.js';
@@ -104,10 +107,15 @@ let stopCricketSync = () => {};
 let stopBasketballSync = () => {};
 let stopFootballStatsSync = () => {};
 
-function startJobs() {
-    // Every 30s, move matches to live/finished and tell connected clients
-    stopStatusSync = startStatusSync({ onChange: broadcastStatusChange });
+// Each provider's matches and whether its sync is running
+const PROVIDER_SYNCS = [
+    [FOOTBALL_SOURCE, getFootballSyncStatus],
+    [CRICKET_SOURCE, getCricketSyncStatus],
+    [BASKETBALL_SOURCE, getBasketballSyncStatus],
+];
+const unsyncedSources = () => PROVIDER_SYNCS.filter(([, status]) => !status().enabled).map(([source]) => source);
 
+function startJobs() {
     // Every 60s, import European football from football-data.org and broadcast changes
     stopFootballSync = startFootballSync(providerCallbacks);
 
@@ -123,6 +131,11 @@ function startJobs() {
     // League tables and top scorers from football-data.org, each refreshed
     // every 30 min, one request every 20s
     stopFootballStatsSync = startFootballStatsSync();
+
+    // Every 30s, move manual matches to live/finished and tell connected
+    // clients. Also ends live matches of providers whose sync is off once
+    // they're past their expected end. Started last, so it knows which are on.
+    stopStatusSync = startStatusSync({ onChange: broadcastStatusChange, unsyncedSources });
 }
 
 
