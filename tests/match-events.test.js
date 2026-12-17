@@ -60,10 +60,24 @@ describe('match events for the live updates feed', () => {
         const before = football({ homeScore: 0, awayScore: 0, details: { phase: 'IN_PLAY', clock } });
         const after = football({ homeScore: 1, awayScore: 0, details: { phase: 'IN_PLAY', clock } });
 
-        const [goal] = describeChange(before, after, kickoff + 22.5 * 60_000);
+        // Scored 22.5 minutes in, seen 6 minutes later (the provider's delay)
+        const [goal] = describeChange(before, after, kickoff + 28.5 * 60_000);
         assert.equal(goal.message, "Goal! Arsenal 23' · Arsenal 1–0 Chelsea");
         assert.equal(goal.minute, 23);
         assert.equal(goal.period, '1H');
+
+        // Seen 52 minutes in, still "in play": scored in first-half stoppage time
+        const [late] = describeChange(before, after, kickoff + 52 * 60_000);
+        assert.equal(late.message, "Goal! Arsenal 45+2' · Arsenal 1–0 Chelsea");
+
+        // In the second half, counted from the restart
+        const second = { ...clock, secondHalfAt: new Date(kickoff + 63 * 60_000).toISOString() };
+        const [goal2] = describeChange(
+            football({ homeScore: 1, awayScore: 0, details: { phase: 'IN_PLAY', clock: second } }),
+            football({ homeScore: 1, awayScore: 1, details: { phase: 'IN_PLAY', clock: second } }),
+            kickoff + 100 * 60_000,
+        );
+        assert.equal(goal2.message, "Goal! Chelsea 77' · Arsenal 1–1 Chelsea");
 
         // Seen only at half-time: when it was scored is unknown
         const atHalfTime = football({ homeScore: 1, awayScore: 0, details: { phase: 'PAUSED', clock } });

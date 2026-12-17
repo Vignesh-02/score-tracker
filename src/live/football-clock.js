@@ -10,9 +10,13 @@ import { MATCH_STATUS } from '../validation/matches.js';
 
 const MINUTE_MS = 60_000;
 
-// A status change happens on average half a sync (30s) before we see it, plus
-// the provider's own delay
-const REPORT_LAG_MS = MINUTE_MS;
+// How long after something happens on the pitch we see it. football-data.org's
+// free plan reports matches about 6 minutes late: over 50 matches (21-26 Nov
+// 2026) the "Kick-off" line appeared a median of 6 minutes after the scheduled
+// time (5-9 for most), and full time about 117 minutes in. Includes the half a sync
+// (30s) a change waits for on average. Goals and the restart are dated this
+// much before we saw them.
+export const REPORT_LAG_MS = 6 * MINUTE_MS;
 
 // Their free plan doesn't report half-time reliably: on 21 Nov some matches
 // stayed IN_PLAY right through it (so the clock read 45+15'), and others went
@@ -57,6 +61,9 @@ export function withClock(current, row, now = Date.now()) {
 
     return { ...row, details: { ...row.details, clock: { kickoffAt, secondHalfAt } } };
 }
+
+// The minute a goal we've just seen was scored: the clock REPORT_LAG_MS ago
+export const minuteWhenSeen = (details, seenAt = Date.now()) => matchMinute(details, seenAt - REPORT_LAG_MS);
 
 // { label, minute, period } for a live football match's details, or null when
 // there's nothing to show. label: "23'", "45+2'", "HT", "67'", "90+3'", "ET".

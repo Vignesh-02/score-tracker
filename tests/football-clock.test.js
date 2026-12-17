@@ -47,7 +47,8 @@ describe('estimated football clock', () => {
 
     it('notes the second half when half-time ends, and keeps both times', () => {
         const atHalfTime = { status: 'live', details: { phase: 'PAUSED', clock: clock(kickoff) } };
-        const restarted = withClock(atHalfTime, live('IN_PLAY'), kickoff + 64 * MIN);
+        // Seen 6 minutes after it happened (the provider's delay)
+        const restarted = withClock(atHalfTime, live('IN_PLAY'), kickoff + 69 * MIN);
         assert.deepEqual(restarted.details.clock, clock(kickoff, kickoff + 63 * MIN));
 
         const later = withClock(restarted, live('IN_PLAY'), kickoff + 90 * MIN);

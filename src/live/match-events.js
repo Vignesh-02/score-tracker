@@ -1,6 +1,6 @@
 import { db } from '../db/db.js';
 import { commentary } from '../db/schema.js';
-import { matchMinute } from './football-clock.js';
+import { minuteWhenSeen } from './football-clock.js';
 
 // Turns a change to a synced match into readable lines for the match page's
 // live updates feed ("Goal! Arsenal · Arsenal 2–1 Chelsea"). The providers on
@@ -61,10 +61,10 @@ function basketballPeriodEvents(previous, next) {
 function footballScoreEvents(previous, next, now) {
     const events = [];
 
-    // The estimated minute ("Goal! Arsenal 23'"), while the clock is running.
-    // Not at half-time or the final whistle: a goal reported then was scored
-    // some time before.
-    const clock = next.status === LIVE ? matchMinute(next.details, now) : null;
+    // The estimated minute ("Goal! Arsenal 23'"), while the clock is running,
+    // allowing for the provider's delay. Not at half-time or the final
+    // whistle: a goal reported then was scored some time before.
+    const clock = next.status === LIVE ? minuteWhenSeen(next.details, now) : null;
     const when = clock && clock.period !== 'HT' && clock.period !== 'ET' ? clock : null;
 
     for (const side of ['home', 'away']) {
