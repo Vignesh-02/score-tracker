@@ -1,103 +1,192 @@
-# KhelScores
+<div align="center">
 
-**Live football, cricket, NBA, tennis and chess scores, pushed to the browser as they happen.**
+# ⚡ KhelScores
 
-**[khelscores.com](https://khelscores.com)** · Node.js · Express 5 · WebSockets · PostgreSQL · Drizzle · React 19 · self-hosted
+**Live football, cricket, NBA, tennis and chess scores, pushed to your browser the moment they change.**
+
+[![Live site](https://img.shields.io/badge/live-khelscores.com-16a34a?style=for-the-badge)](https://khelscores.com)
+
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![WebSockets](https://img.shields.io/badge/WebSockets-ws-4f46e5)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-216%20passing-16a34a)
 
 <!-- Add a screenshot or GIF of a live match updating: docs/screenshot.png -->
 
+</div>
+
 KhelScores pulls scores from five sports data providers, saves them in one
-format, and pushes every change to the browsers watching that match over
-WebSockets. The providers are on free plans with tight limits (as low as 100
+format, and pushes every change over WebSockets to the browsers watching that
+match. The providers are on free plans with tight limits (as low as 100
 requests a day), and their data is often late, stale or inconsistent. Most of
 the engineering here goes into making that data reliable without spending
 more requests than the plans allow.
 
 I designed, built, deployed and run it on my own server.
 
+**Contents:** [Features](#features) · [Architecture](#architecture) ·
+[Engineering highlights](#engineering-highlights) · [Testing](#testing) ·
+[API](#api) · [Running locally](#running-it-locally) · [Layout](#project-layout)
+
 ---
 
-## What it does
+## Features
 
-- **Live scores in five sports**: European and Brazilian football; international
-  and domestic cricket (Tests, ODIs, T20s); the NBA; main-tour tennis (Slams,
-  Masters 1000s, 500s); and top-tier chess events (the World Championship, the
-  London Chess Classic…)
-- **Real-time updates**: scores, match status and a live updates feed ("Goal!
-  Liverpool 22'", "Wicket! India 213/4", "Set 1 to Sinner 6–4") are pushed to
-  each match's viewers the moment the server sees them
-- **Match pages** with live updates, cricket scorecards, NBA quarter-by-quarter
-  scores, football head-to-head records and league positions
-- **Tables**: football league tables and top scorers, cricket points tables
-  split by group, NBA conference standings and playoff series
-- **My sports**: visitors choose the sports they follow and the live list is
-  grouped by sport, saved in the browser with no account needed
+| | |
+|---|---|
+| ⚽ **Football** | Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, Championship, Champions League, Brasileirão and Libertadores, with an estimated match clock, league tables, top scorers and head-to-head records |
+| 🏏 **Cricket** | Tests, ODIs and T20s, international and domestic, with full scorecards and points tables split by group |
+| 🏀 **NBA** | Quarter-by-quarter scores, conference standings and playoff series |
+| 🎾 **Tennis** | Main-tour Slams, Masters 1000s and 500s, set by set |
+| ♟️ **Chess** | Top-tier events (the World Championship, the London Chess Classic…), game by game, with titles and ratings |
+
+- **Real-time updates:** scores, match status and a live updates feed ("Goal!
+  Liverpool 22'", "Wicket! India 213/4", "Set 1 to Sinner 6–4") reach each
+  match's viewers the moment the server sees them
+- **Match pages** with the live feed, scorecards and sport-specific details
+- **My sports:** visitors choose the sports they follow, and the live list is
+  grouped by sport. The choice is saved in the browser, with no account needed
+- **Resilient connection:** the client reconnects with jittered backoff,
+  re-subscribes, refetches anything it missed, and shows its connection state
 
 ## Architecture
 
+### System overview
+
 ```mermaid
 flowchart LR
-    subgraph Providers["Data providers (free plans)"]
-        FD["football-data.org<br/>10 req/min"]
-        CD["CricketData.org<br/>2,000 req/day"]
-        BDL["BALLDONTLIE (NBA)<br/>5 req/min"]
-        LTA["Live Tennis API<br/>100 req/day"]
-        LI["Lichess broadcasts<br/>no key"]
+    subgraph P["Data providers (free plans)"]
+        direction TB
+        FD["⚽ football-data.org<br/><i>10 req/min</i>"]
+        CD["🏏 CricketData.org<br/><i>2,000 req/day</i>"]
+        BDL["🏀 BALLDONTLIE<br/><i>5 req/min</i>"]
+        LTA["🎾 Live Tennis API<br/><i>100 req/day</i>"]
+        LI["♟️ Lichess broadcasts<br/><i>no key</i>"]
     end
 
-    subgraph Server["Node.js server (systemd)"]
-        A["Provider adapters<br/>one row format for every sport"]
-        J["Sync jobs<br/>adaptive polling, request budgets"]
-        E["Change detection<br/>diff → feed lines"]
-        API["REST API<br/>Express 5"]
-        WS["WebSocket server<br/>per-match subscriptions"]
+    subgraph S["Node.js server · systemd"]
+        direction TB
+        J["Sync jobs<br/>adaptive polling<br/>request budgets"]
+        A["Provider adapters<br/>one row format<br/>for every sport"]
+        SV["Shared save path<br/>upsert + stale-data guards"]
+        E["Change detection<br/>before/after diff → feed lines"]
+        API["REST API<br/>Express 5 · Zod"]
+        WS["WebSocket server<br/>per-match subscriptions<br/>ping/pong heartbeats"]
+        J --> A --> SV --> E
     end
 
-    DB[("PostgreSQL<br/>matches · commentary · tables")]
-    NG["Nginx<br/>TLS, HTTP/2, static files"]
-    B["React client<br/>TanStack Query + live socket"]
+    DB[("PostgreSQL<br/>matches · commentary<br/>tables · standings")]
 
-    FD & CD & BDL & LTA & LI --> A --> J
-    J --> DB
-    J --> E --> DB
-    E -- score_update / commentary --> WS
+    subgraph C["Browser"]
+        direction TB
+        R["React 19 client"]
+        Q["TanStack Query cache"]
+        SK["Live socket<br/>backoff + resubscribe"]
+        SK --> Q --> R
+    end
+
+    NG["Nginx<br/>TLS · HTTP/2 · static files"]
+
+    P --> J
+    SV --> DB
+    E --> DB
+    E -- "score_update · commentary<br/>status_change" --> WS
     API --> DB
-    B -- HTTPS --> NG --> API
-    B <-- wss --> NG <--> WS
+    R -- "HTTPS" --> NG --> API
+    SK <-->|wss| NG
+    NG <--> WS
 ```
 
+- **Sync jobs** (`src/jobs/`) poll each provider at its own pace and track
+  their request budgets.
 - **Adapters** (`src/providers/`) turn each provider's format into a `matches`
   row. Sport-specific extras (cricket innings, tennis sets, the NBA quarter
   clock, chess colours and ratings) go in a `details` JSONB column, so adding
   a sport needs no schema migration.
-- **Sync jobs** (`src/jobs/`) poll each provider at its own pace, and one
-  shared save path inserts or updates rows and reports what changed.
+- **One shared save path** inserts or updates rows, ignores responses older
+  than what's already saved, and reports exactly what changed.
 - **Change detection** (`src/live/match-events.js`) compares a match before
-  and after each sync and writes the feed lines. The free plans only send
-  scores, not events.
-- **WebSockets** (`src/ws/server.js`): clients subscribe to the matches on
-  screen and get only those updates. Ping/pong heartbeats drop dead
-  connections.
+  and after each sync and writes the feed lines, because the free plans send
+  only scores, not events.
+- **WebSockets** (`src/ws/server.js`): clients subscribe to the matches they
+  can see and receive only those updates. Heartbeats drop dead connections.
+
+### The life of a goal
+
+From the provider's API to a viewer's screen:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FD as football-data.org
+    participant J as Football sync job
+    participant DB as PostgreSQL
+    participant E as Change detection
+    participant WS as WebSocket server
+    participant B as Viewer's browser
+
+    B->>WS: { type: "subscribe", matchId: 42 }
+    WS-->>B: { type: "subscribed", matchId: 42 }
+    loop every poll (paced to 10 requests/min)
+        J->>FD: GET /matches (live)
+        FD-->>J: Liverpool 1–0 (≈6 min late)
+    end
+    J->>J: Adapter: one row format, drop stale cached copies
+    J->>DB: Upsert match row (returns before & after)
+    J->>E: Score changed 0–0 → 1–0
+    E->>E: Minute = clock when seen − 6 min lag → 22'
+    E->>DB: Insert "Goal! Liverpool 22'"
+    E->>WS: score_update + commentary for match 42
+    WS-->>B: Only to sockets subscribed to match 42
+    B->>B: Patch the TanStack Query cache → card and feed update, no refetch
+```
+
+### Deployment
+
+```mermaid
+flowchart LR
+    U(["Visitors"]) -- "HTTPS / WSS :443" --> NG
+
+    subgraph VPS["Ubuntu VPS"]
+        NG["Nginx<br/>Let's Encrypt TLS · HTTP/2"]
+        ST["client/dist<br/>static React build"]
+        N["Node.js app<br/>127.0.0.1:8000<br/>systemd, auto-restart"]
+        PG[("PostgreSQL<br/>127.0.0.1:5432")]
+        ENV[/".env<br/>chmod 600, app user only"/]
+        NG -- "/" --> ST
+        NG -- "/matches · /health · /ws" --> N
+        N --> PG
+        ENV -.-> N
+    end
+
+    N -- "HTTPS polling" --> EXT(["5 data providers"])
+    DEP["deploy.sh<br/>pull → install → build → migrate<br/>→ restart → health check"] -.-> N
+```
+
+Only ports 22, 80 and 443 are open, and Postgres and Node are reachable only
+from the server itself. See [deploy/README.md](deploy/README.md) for the full
+setup.
 
 ## Engineering highlights
 
 ### Running five providers on free plans
 
-Every provider has a different limit, so every sync job paces itself.
+Each provider has a different limit, so each sync job paces itself.
 
-- **Tennis (100 requests a day):** while a match is on, the gap between syncs
-  is set so the day's remaining requests last until midnight UTC (10 to 60
-  minutes). When nothing is on, it sleeps until just before the next match.
-  10 requests are kept back for final results. The count is saved to disk, so
-  a restart doesn't reset it.
-- **Cricket (2,000 a day):** every 3 minutes while a match is live and up to
-  15 minutes otherwise, slowing further when the day's requests run low.
-  Points tables are refreshed only after a new result.
-- **NBA (5 a minute):** requests are spaced 20 seconds apart. Games are
-  checked every 30 seconds while one is on and every 10 minutes otherwise.
-- **Startup safety:** background jobs start only once the server is
-  listening. If the port is taken, the process exits before spending any
-  requests, so a crash loop under systemd can't use up a day's limit.
+| Provider | Limit | Strategy |
+|---|---|---|
+| Live Tennis API | 100 / day | While a match is on, the gap between syncs is set so the day's remaining requests last until midnight UTC (10–60 min). When nothing is on, it sleeps until just before the next match. 10 requests are kept back for final results, and the count is saved to disk so a restart doesn't reset it. |
+| CricketData.org | 2,000 / day | Every 3 minutes while a match is live and up to 15 minutes otherwise, slowing further as the day's budget runs low. Points tables refresh only after a new result. |
+| BALLDONTLIE | 5 / min | Requests are spaced 20 seconds apart. Checks every 30 seconds while a game is on and every 10 minutes otherwise. |
+| football-data.org | 10 / min | A live loop plus a separate stats job for tables, scorers and head-to-heads. |
+| Lichess | No key | Only tier-5 (top) broadcasts. Rounds are polled every minute while live, and games left unfinished are caught up later. |
+
+**Startup safety:** background jobs start only once the server is
+listening. If the port is taken, the process exits before spending any
+requests, so a systemd crash loop can't use up a day's limit.
 
 ### Data that is late, stale or wrong
 
@@ -148,17 +237,22 @@ Every provider has a different limit, so every sync job paces itself.
   express-rate-limit), admin routes behind an API key, and APM monitoring
 - No secrets in the repository: every key comes from the environment
 
+
 ## Testing
 
-**215 tests** on Node's built-in test runner (`npm test`):
+**216 tests** on Node's built-in test runner, with no test framework
+dependencies:
 
-- Unit tests for every adapter, built on **recorded real API responses**
-  (`tests/fixtures/`), so the edge cases come from actual data
-- The football clock, feed lines, NBA standings and tie-breaks, cricket group
-  splitting, and the request budgets
-- End-to-end tests (`tests/api.test.js`) that start the real server and check
-  every HTTP route and the WebSocket protocol against a real database,
-  deleting what they create
+| Suite | Tests | Covers |
+|---|---:|---|
+| Adapters (`cricketdata`, `basketball`, `tennis`, `chess`, `football-stats`) | 92 | Every provider's mapping, built on **recorded real API responses** (`tests/fixtures/`), so the edge cases come from actual data |
+| `football-clock`, `match-events` | 28 | The estimated match clock, the 6-minute lag, and every feed line |
+| `match-list` | 3 | Grouping and filtering the live list |
+| `api` (end-to-end) | 93 | Starts the real server and checks every HTTP route, the WebSocket protocol, and the sync jobs' catch-up and settling logic against a real database, deleting what it creates |
+
+```bash
+npm test
+```
 
 ## API
 
@@ -170,12 +264,22 @@ Every provider has a different limit, so every sync job paces itself.
 | GET | `/matches/:id/scorecard` | Cricket scorecard |
 | GET | `/matches/:id/head2head` | Last meetings (football) |
 | GET | `/competitions`, `/competitions/:code` | Tables and top scorers |
-| GET | `/health` | Database and sync status |
+| GET | `/health` | Database and per-sync status; *degraded* when scores go stale |
 | POST / PATCH | `/matches`, `/matches/:id/score`, `/matches/:id/commentary` | Manual matches (admin key) |
 
-**WebSocket** `/ws`: send `{ "type": "subscribe", "matchId": 42 }` and you get
-`score_update` and `commentary` messages for that match.
-`{ "type": "unsubscribe", "matchId": 42 }` stops them.
+### WebSocket protocol: `/ws`
+
+| Direction | Message | |
+|---|---|---|
+| → server | `{ "type": "subscribe", "matchId": 42 }` | Start receiving updates for a match |
+| → server | `{ "type": "unsubscribe", "matchId": 42 }` | Stop them |
+| ← client | `welcome`, `subscribed`, `unsubscribed`, `error` | Protocol replies |
+| ← client | `score_update`, `commentary` | Sent only to sockets subscribed to that match |
+| ← client | `status_change`, `match_created` | Sent to everyone, so lists stay current |
+
+On a deploy, the server closes sockets with code `1001` ("going away"). Clients
+reconnect with backoff (1 s doubling to 30 s, with jitter), send their
+subscriptions again, and refetch anything they missed.
 
 ## Running it locally
 
@@ -185,15 +289,16 @@ Requires Node 20+ and PostgreSQL.
 npm install && npm --prefix client install
 # create .env with the variables below
 npm run db:migrate
-npm run dev          # API and WebSocket on :8000
-npm run dev:client   # the site on :5173, proxying to :8000
+npm run dev            # API and WebSocket on :8000
+npm run dev:client     # the site on :5173, proxying to :8000
 ```
 
 | Variable | |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string (required) |
 | `ADMIN_API_KEY` | For the admin routes |
-| `FOOTBALL_DATA_API_KEY`, `CRICKETDATA_API_KEY`, `BALLDONTLIE_API_KEY`, `LIVE_TENNIS_API_KEY` | One per provider. Each sync is skipped without its key. Chess needs none (`CHESS_SYNC=off` turns it off). |
+| `FOOTBALL_DATA_API_KEY`, `CRICKETDATA_API_KEY`, `BALLDONTLIE_API_KEY`, `LIVE_TENNIS_API_KEY` | One per provider. Each sync is skipped without its key, and live matches from a skipped provider are closed once they're over. |
+| `CHESS_SYNC` | Chess needs no key. Set to `off` to disable it. |
 | `ARCJET_KEY` | Bot protection |
 | `PORT`, `HOST` | Default `8000`, all interfaces |
 
@@ -205,16 +310,23 @@ sharing its daily limits.
 ```
 src/
   providers/   one adapter per data provider
-  jobs/        sync jobs and their schedules
+  jobs/        sync jobs, their schedules and request budgets
   live/        football clock, feed lines, NBA standings
   routes/      REST API
   ws/          WebSocket server
   db/          Drizzle schema (migrations in drizzle/)
-client/src/    React app: components/, lib/ (per-sport display logic), live/ (socket hooks)
+client/src/
+  components/  match cards, match page, tables, filters
+  lib/         per-sport display logic (cricket, tennis, chess…)
+  live/        WebSocket client, reconnects, cache updates
 tests/         unit and end-to-end tests, recorded API responses in fixtures/
 deploy/        systemd unit, Nginx config, deploy script
 ```
 
 ---
 
-Built by **Vignesh**. Feedback and questions are welcome via issues.
+<div align="center">
+
+Built by **Vignesh** · [khelscores.com](https://khelscores.com) · Feedback and questions welcome via issues
+
+</div>
